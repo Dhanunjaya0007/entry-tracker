@@ -4,26 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Entry tracker</title>
-<meta name="claude:search" content="A minimal daily entry counter. Log how many entries you did each day and see the monthly total and average per logged day. Phone friendly, also a tally or daily count log.">
 <style>
-:root{color-scheme:light;--bg:#f5f7f6;--fg:#14201c;--mut:#5d6b66;--line:#d3dcd8;--acc:#0b6e56;--on:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1513;--fg:#e8efec;--mut:#93a39d;--line:#2a3632;--acc:#4cc9a4;--on:#062018}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0f1513;--fg:#e8efec;--mut:#93a39d;--line:#2a3632;--acc:#4cc9a4;--on:#062018}
-*{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,sans-serif}
+:root{color-scheme:light;--bg:#f5f7f6;--card:#fff;--fg:#14201c;--mut:#5d6b66;--line:#d3dcd8;--acc:#0b6e56;--on:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1513;--card:#161e1b;--fg:#e8efec;--mut:#93a39d;--line:#2a3632;--acc:#4cc9a4;--on:#062018}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg) radial-gradient(var(--line) 1px,transparent 1px) 0 0/22px 22px;color:var(--fg);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 main{max-width:420px;margin:auto;padding:20px}
-nav,form,.stats,li button{display:flex;align-items:center;gap:8px}
-nav{justify-content:space-between}
-h1{font-size:18px;margin:0}
-button,input{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:10px;min-height:46px;min-width:0;padding:8px 12px}
-.total{font-size:84px;font-weight:700;line-height:1;margin:24px 0 4px;font-variant-numeric:tabular-nums}
-.stats{color:var(--mut);justify-content:space-between;margin-bottom:24px}
-form input[type=date]{flex:1.4}
-form input[type=number]{flex:1;width:0}
+nav,.stats,li button,li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:18px;margin:0}h2{font-size:16px;margin:28px 0 8px}
+button,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:46px;min-width:0;width:100%;padding:8px 12px}
+nav button{width:52px}
+.total{font-size:72px;font-weight:700;margin-top:16px}
+.stats,p,small{color:var(--mut)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}
+label{font-size:13px;color:var(--mut)}
+.wide{grid-column:1/-1}
+.datebar{display:grid;grid-template-columns:1fr 40px;grid-template-rows:auto 22px 22px;column-gap:6px;row-gap:2px}
+.datebar label{grid-column:1/-1}
+.datebar input{grid-column:1;grid-row:2/4}
+.datebar button{grid-column:2;min-height:0;height:22px;padding:0;font-size:13px;line-height:1;border-radius:6px}
 .save{background:var(--acc);color:var(--on);border:0;font-weight:600}
-p{color:var(--mut);font-size:14px;min-height:20px;margin:8px 0}
-ul{list-style:none;padding:0;margin:0}
-li button{width:100%;justify-content:space-between;border:0;border-bottom:1px solid var(--line);border-radius:0}
+ul{list-style:none;padding:0;margin:0;background:var(--card);border-radius:10px}
+li{border-bottom:1px solid var(--line)}li button{border:0;background:none}
+#history li{padding:10px 12px;font-size:14px}
 </style>
 </head>
 <body>
@@ -31,70 +34,95 @@ li button{width:100%;justify-content:space-between;border:0;border-bottom:1px so
 <nav><button id="prev" aria-label="Previous month">‹</button><h1 id="month"></h1><button id="next" aria-label="Next month">›</button></nav>
 <div class="total" id="total">0</div>
 <div class="stats"><span>entries this month</span><span id="avg"></span></div>
-<form id="f">
-<input type="date" id="date" aria-label="Date" required>
-<input type="number" id="count" aria-label="Entries" placeholder="Entries" inputmode="numeric" min="0" step="1">
-<button class="save">Save</button>
+<div class="stats" style="margin-top:12px"><span>Total amount earned this month</span><strong id="monthAmount">₹0</strong></div>
+<form id="f" novalidate>
+<div class="wide datebar"><label for="date">Date</label><input type="date" id="date"><button type="button" id="up" aria-label="Previous date">▲</button><button type="button" id="down" aria-label="Next date">▼</button></div>
+<label>Entries<input type="number" id="count" inputmode="numeric" min="0" step="1"></label>
+<label>Multiplier<input type="number" id="mult" inputmode="decimal" min="0" step="any" value="1"></label>
+<button class="save wide">Save</button>
 </form>
-<p id="msg" role="status">Loading…</p>
+<div class="stats" style="margin-top:12px"><span>Amount generated today</span><strong id="amount">₹0</strong></div>
+<p id="msg" role="status"></p>
 <ul id="list"></ul>
+<h2>History</h2>
+<ul id="history"></ul>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
 const ym=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
 const today=()=>{const d=new Date();return ym(d)+'-'+pad(d.getDate())};
-let data={},view=new Date(),col=null,ready=false;view.setDate(1);
+const round=n=>Math.round(n*100)/100;
+const load=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))||f}catch(e){return f}};
+const nice=d=>new Date(d+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+let data=load('entries',{}),log=load('history',[]),view=new Date();view.setDate(1);
+let rates=load('rates',{});
+$('mult').value=load('lastRate',1);
 $('date').value=today();$('date').max=today();
 
+const count=v=>v==null?null:parseFloat(v);
+log=log.map(h=>({...h,from:count(h.from),to:count(h.to)})).filter(h=>h.from!==h.to);
+function el(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
 function render(){
-  const key=ym(view);
-  const days=Object.keys(data).filter(d=>d.startsWith(key)).sort().reverse();
-  const total=days.reduce((s,d)=>s+data[d],0);
+  const days=Object.keys(data).filter(d=>d.startsWith(ym(view))).sort().reverse();
+  const total=round(days.reduce((s,d)=>s+data[d],0));
   $('month').textContent=view.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   $('total').textContent=total;
-  $('avg').textContent=days.length?`${(total/days.length).toFixed(1)} a day over ${days.length} ${days.length>1?'days':'day'}`:'No days logged';
+  $('monthAmount').textContent='₹'+round(days.reduce((s,d)=>s+data[d]*(rates[d]||1),0)).toLocaleString('en-IN');
+  const t=today();
+  $('amount').textContent='₹'+round((data[t]||0)*(rates[t]||1)).toLocaleString('en-IN');
+  const inMonth=new Date(view.getFullYear(),view.getMonth()+1,0).getDate();
+  $('avg').textContent=`${Math.round(total/inMonth*10)/10} per day for month`;
   $('list').replaceChildren(...days.map(d=>{
-    const li=document.createElement('li'),b=document.createElement('button'),a=document.createElement('span'),c=document.createElement('strong');
-    a.textContent=new Date(d+'T00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
-    c.textContent=data[d];b.append(a,c);
-    b.onclick=()=>{$('date').value=d;$('count').value=data[d];$('msg').textContent='Change the number and save. Clear it and save to delete.';$('count').focus()};
+    const li=el('li',''),b=el('button','');
+    b.append(el('span',nice(d)),el('strong',data[d]));
+    b.onclick=()=>{$('date').value=d;$('count').value=data[d];$('mult').value=rates[d]||1;$('msg').textContent='Change and save. Clear entries and save to delete.'};
     li.append(b);return li;
   }));
+  $('history').replaceChildren(...(log.length?log.map(h=>{
+    const li=el('li','');
+    li.append(el('span',`${nice(h.d)}: ${h.from} → ${h.to??'deleted'}`),el('small',new Date(h.at).toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})));
+    return li;
+  }):[el('li','No changes yet')]));
 }
-function local(){try{return JSON.parse(localStorage.getItem('entries'))||{}}catch(e){return {}}}
-
-$('f').onsubmit=async e=>{
+$('f').onsubmit=e=>{
   e.preventDefault();
-  if(!ready)return;
-  const d=$('date').value,raw=$('count').value;
-  if($('count').validity.badInput||!d||d>today()||(raw&&!/^\d+$/.test(raw))){$('msg').textContent='Enter a whole number and a date up to today.';return}
-  if(!raw&&!(d in data)){$('msg').textContent='Enter a number first.';return}
+  const d=$('date').value,c=$('count'),m=$('mult'),say=t=>$('msg').textContent=t;
+  const del=c.value==='',n=Number(c.value),x=m.value===''?1:Number(m.value);
+  if(!d||d>today())return say('Pick a date up to today.');
+  if(c.validity.badInput||m.validity.badInput||!Number.isInteger(n)||n<0||!(x>0))return say('Entries: whole number. Multiplier: above 0.');
   const old=data[d];
-  try{
-    if(col){raw?await col.doc(d).set({n:Number(raw)}):await col.doc(d).delete()}
-    if(raw)data[d]=Number(raw);else delete data[d];
-    if(!col)localStorage.setItem('entries',JSON.stringify(data));
-    $('msg').textContent=!raw?'Deleted.':old===undefined?'Saved.':`Saved. Replaced ${old} with ${raw}.`;
-    $('count').value='';view=new Date(d.slice(0,7)+'-01T00:00');render();
-  }catch(err){$('msg').textContent='Not saved. Check your connection and try again.'}
+  if(del&&old===undefined)return say('Enter a number first.');
+  const next={...data},nextRates={...rates},nextLog=[...log];
+  if(del){delete next[d];delete nextRates[d]}else{next[d]=n;nextRates[d]=x}
+  if(old!==undefined&&(del||old!==n))nextLog.unshift({d,from:old,to:del?null:n,at:Date.now()});
+  try{localStorage.setItem('history',JSON.stringify(nextLog));localStorage.setItem('rates',JSON.stringify(nextRates));localStorage.setItem('entries',JSON.stringify(next));if(!del)localStorage.setItem('lastRate',x)}
+  catch(err){return say('Not saved. Phone storage is full or blocked.')}
+  data=next;rates=nextRates;log=nextLog;
+  say(del?'Deleted.':`Saved ${n} entries at ${x} each.`);
+  const done=$('msg').textContent;pick();say(done);
 };
 $('prev').onclick=()=>{view.setMonth(view.getMonth()-1);render()};
 $('next').onclick=()=>{view.setMonth(view.getMonth()+1);render()};
-
-(async()=>{
-  render();
-  const db=window.claude?await claude.use('db'):null;
-  const user=window.claude?await claude.use('user'):null;
-  const id=db&&user?await user.id():null;
-  if(id){
-    col=db.collection('data/users/'+id);
-    col.onSnapshot(s=>{data={};s.docs.forEach(x=>{data[x.id]=x.data().n});ready=true;if($('msg').textContent==='Loading…')$('msg').textContent='';render()},
-      ()=>{$('msg').textContent='Could not load your data. Reload to retry.'});
-  }else{
-    data=local();ready=true;$('msg').textContent='Saving on this device only.';render();
-  }
-})();
+function pick(){
+  const d=$('date').value;
+  $('count').value=data[d]??'';
+  $('mult').value=rates[d]||(d in data?1:load('lastRate',1));
+  $('msg').textContent='';
+  $('down').disabled=d>=today();
+  if(d){view=new Date(d.slice(0,7)+'-01T00:00');render()}
+}
+function step(n){
+  const d=new Date(($('date').value||today())+'T00:00');
+  d.setDate(d.getDate()+n);
+  const v=ym(d)+'-'+pad(d.getDate());
+  if(v<=today()){$('date').value=v;pick()}
+}
+$('up').onclick=()=>step(-1);
+$('down').onclick=()=>step(1);
+$('date').onchange=pick;
+render();
+pick();
 </script>
 </body>
 </html>
